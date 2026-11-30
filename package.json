@@ -15,5 +15,15 @@
     },
     "optionalDependencies": {
         "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "@tailwindcss/typography": "^0.5.20",
+        "@tiptap/core": "^2.27.3",
+        "@tiptap/extension-task-item": "^2.27.3",
+        "@tiptap/extension-task-list": "^2.27.3",
+        "@tiptap/extension-underline": "^2.27.3",
+        "@tiptap/pm": "^2.27.3",
+        "@tiptap/starter-kit": "^2.27.3",
+        "alpinejs": "^3.17.5"
     }
 }
