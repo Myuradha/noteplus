@@ -71,7 +71,7 @@
 
         {{-- Slot Navigasi Sprint --}}
         <div class="pt-3 border-t border-slate-200">
-            <p class="px-2 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sprint</p>
+            <p class="px-2 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sprint Schedule</p>
             <div class="space-y-1 text-xs text-slate-400 px-2.5">
                 <p class="py-1 flex justify-between"><span>Daftar Sprint</span><span>Segera</span></p>
                 <p class="py-1 flex justify-between"><span>Arsip</span><span>Segera</span></p>

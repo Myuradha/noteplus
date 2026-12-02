@@ -54,7 +54,7 @@
             <span class="mx-1 h-4 w-px bg-slate-300"></span>
             <button @click="cmd('bullet')" :class="toolbarState.bullet ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'" class="rounded border border-slate-200 px-2 py-1">&bull; List</button>
             <button @click="cmd('ordered')" :class="toolbarState.ordered ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'" class="rounded border border-slate-200 px-2 py-1">1. List</button>
-            <button @click="cmd('task')" :class="toolbarState.task ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'" class="rounded border border-slate-200 px-2 py-1">&#9745; Checklist</button>
+            <button @click="cmd('task')" :class="toolbarState.task ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'" class="rounded border border-slate-200 px-2 py-1">Checklist</button>
             <span class="mx-1 h-4 w-px bg-slate-300"></span>
             <button @click="cmd('clear')" class="rounded border border-slate-200 bg-white px-2 py-1 text-slate-600 hover:bg-slate-100">Clear Format</button>
         </div>

@@ -1,6 +1,6 @@
 import { createNoteEditor } from './editor';
 
-const DRAFT_PREFIX = 'cloudnote_draft_';
+const DRAFT_PREFIX = 'noteplus_draft_';
 
 async function apiFetch(url, options = {}) {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
