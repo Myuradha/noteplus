@@ -16,4 +16,10 @@ Route::prefix('v1')->middleware(['auth:sanctum'])->group(function () {
     Route::get('/notes/{id}', [NoteController::class, 'show']);
     Route::patch('/notes/{id}', [NoteController::class, 'update']);
     Route::delete('/notes/{id}', [NoteController::class, 'destroy']);
+
+    // Notes Lanjutan (Pin & Trash)
+    Route::patch('/notes/{id}/pin', [NoteController::class, 'togglePin']);
+    Route::post('/notes/{id}/restore', [NoteController::class, 'restore']);
+    Route::delete('/notes/{id}/permanent', [NoteController::class, 'permanentDestroy']);
+    Route::delete('/trash/empty', [NoteController::class, 'emptyTrash']);
 });

@@ -4,30 +4,67 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Note;
+use App\Services\NoteContentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class NoteController extends Controller
 {
+    public function __construct(private NoteContentService $contentService) {}
+
     public function index(Request $request)
     {
         $user   = $request->user();
+        $view   = $request->query('view', 'all'); // all | unfiled | folder | trash
         $folder = $request->query('folder_id');
+        $search = trim((string) $request->query('q', ''));
+        $sort   = $request->query('sort', 'updated_desc');
 
-        $query = $user->notes()->with('folder:id,name');
+        $query = $view === 'trash'
+            ? $user->notes()->onlyTrashed()->with('folder:id,name')
+            : $user->notes()->with('folder:id,name');
 
-        if ($folder === 'none') {
+        if ($view === 'unfiled' || $folder === 'none') {
             $query->whereNull('folder_id');
         } elseif (is_numeric($folder)) {
             $query->where('folder_id', (int) $folder);
         }
 
-        $notes = $query->orderByDesc('updated_at')->get()->map(fn (Note $n) => [
+        if ($search !== '') {
+            if (mb_strlen($search) >= 3) {
+                $boolean = collect(preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY))
+                    ->map(fn ($w) => '+' . preg_replace('/[+\-><\(\)~*\"@]+/', '', $w) . '*')
+                    ->filter(fn ($w) => $w !== '+*')
+                    ->implode(' ');
+
+                if ($boolean !== '') {
+                    $query->whereRaw('MATCH(title, content_text) AGAINST(? IN BOOLEAN MODE)', [$boolean]);
+                }
+            } else {
+                $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $search) . '%';
+                $query->where(fn ($q) => $q->where('title', 'LIKE', $like)->orWhere('content_text', 'LIKE', $like));
+            }
+        }
+
+        if ($view !== 'trash') {
+            $query->orderByDesc('is_pinned');
+        }
+
+        match ($sort) {
+            'created_desc' => $query->orderByDesc('created_at'),
+            'title_asc'    => $query->orderBy('title'),
+            default        => $query->orderByDesc('updated_at'),
+        };
+
+        $notes = $query->get()->map(fn (Note $n) => [
             'id'         => $n->id,
             'title'      => $n->title,
             'snippet'    => Str::limit((string) $n->content_text, 100),
+            'is_pinned'  => $n->is_pinned,
+            'word_count' => $n->word_count,
             'folder_id'  => $n->folder_id,
             'folder'     => $n->folder ? ['id' => $n->folder->id, 'name' => $n->folder->name] : null,
+            'deleted_at' => $n->deleted_at?->toIso8601String(),
             'updated_at' => $n->updated_at->toIso8601String(),
         ]);
 
@@ -36,6 +73,7 @@ class NoteController extends Controller
             'counts' => [
                 'all'     => $user->notes()->count(),
                 'unfiled' => $user->notes()->whereNull('folder_id')->count(),
+                'trash'   => $user->notes()->onlyTrashed()->count(),
             ],
         ]);
     }
@@ -43,22 +81,28 @@ class NoteController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
-        $folderId = $request->input('folder_id');
+        $rawHtml = (string) $request->input('content_html', '');
 
+        if ($this->contentService->isPayloadTooLarge($rawHtml)) {
+            return response()->json(['message' => 'Ukuran catatan melebihi batas 100 KB.'], 413);
+        }
+
+        $folderId = $request->input('folder_id');
         if ($folderId !== null && $folderId !== '') {
             $user->folders()->where('id', $folderId)->firstOrFail();
         } else {
             $folderId = null;
         }
 
-        $html = (string) $request->input('content_html', '');
-        $text = trim(strip_tags($html));
+        $processed = $this->contentService->process($rawHtml);
 
         $note = $user->notes()->create([
             'folder_id'    => $folderId,
             'title'        => Str::limit(trim((string) $request->input('title', '')) ?: 'Catatan Tanpa Judul', 255, ''),
-            'content_html' => $html,
-            'content_text' => $text,
+            'content_html' => $processed['content_html'],
+            'content_text' => $processed['content_text'],
+            'word_count'   => $processed['word_count'],
+            'char_count'   => $processed['char_count'],
         ]);
 
         return response()->json(['data' => $this->formatDetail($note)], 201);
@@ -66,7 +110,7 @@ class NoteController extends Controller
 
     public function show(Request $request, int $id)
     {
-        $note = $request->user()->notes()->with('folder:id,name')->where('id', $id)->firstOrFail();
+        $note = $request->user()->notes()->withTrashed()->with('folder:id,name')->where('id', $id)->firstOrFail();
         return response()->json(['data' => $this->formatDetail($note)]);
     }
 
@@ -75,6 +119,17 @@ class NoteController extends Controller
         $user = $request->user();
         $note = $user->notes()->where('id', $id)->firstOrFail();
 
+        // Deteksi konflik 2 tab (409 Conflict)
+        $clientUpdatedAt = $request->input('last_known_updated_at');
+        if ($clientUpdatedAt && !$request->boolean('force_overwrite')) {
+            if ($note->updated_at->toIso8601String() !== $clientUpdatedAt) {
+                return response()->json([
+                    'message'     => 'Catatan telah diubah di tab atau perangkat lain.',
+                    'server_note' => $this->formatDetail($note->load('folder:id,name')),
+                ], 409);
+            }
+        }
+
         $updates = [];
 
         if ($request->has('title')) {
@@ -82,9 +137,11 @@ class NoteController extends Controller
         }
 
         if ($request->has('content_html')) {
-            $html = (string) $request->input('content_html');
-            $updates['content_html'] = $html;
-            $updates['content_text'] = trim(strip_tags($html));
+            $rawHtml = (string) $request->input('content_html');
+            if ($this->contentService->isPayloadTooLarge($rawHtml)) {
+                return response()->json(['message' => 'Ukuran catatan melebihi batas 100 KB.'], 413);
+            }
+            $updates = array_merge($updates, $this->contentService->process($rawHtml));
         }
 
         if ($request->has('folder_id')) {
@@ -97,10 +154,22 @@ class NoteController extends Controller
             }
         }
 
+        if ($request->has('is_pinned')) {
+            $updates['is_pinned'] = $request->boolean('is_pinned');
+        }
+
         $note->update($updates);
         $note->refresh()->load('folder:id,name');
 
         return response()->json(['data' => $this->formatDetail($note)]);
+    }
+
+    public function togglePin(Request $request, int $id)
+    {
+        $note = $request->user()->notes()->where('id', $id)->firstOrFail();
+        $note->update(['is_pinned' => !$note->is_pinned]);
+
+        return response()->json(['data' => $this->formatDetail($note->load('folder:id,name'))]);
     }
 
     public function destroy(Request $request, int $id)
@@ -108,7 +177,29 @@ class NoteController extends Controller
         $note = $request->user()->notes()->where('id', $id)->firstOrFail();
         $note->delete();
 
-        return response()->json(['message' => 'Catatan dihapus.']);
+        return response()->json(['message' => 'Catatan dipindahkan ke Sampah.']);
+    }
+
+    public function restore(Request $request, int $id)
+    {
+        $note = $request->user()->notes()->onlyTrashed()->where('id', $id)->firstOrFail();
+        $note->restore();
+
+        return response()->json(['data' => $this->formatDetail($note->load('folder:id,name'))]);
+    }
+
+    public function permanentDestroy(Request $request, int $id)
+    {
+        $note = $request->user()->notes()->onlyTrashed()->where('id', $id)->firstOrFail();
+        $note->forceDelete();
+
+        return response()->json(['message' => 'Catatan dihapus permanen.']);
+    }
+
+    public function emptyTrash(Request $request)
+    {
+        $count = $request->user()->notes()->onlyTrashed()->forceDelete();
+        return response()->json(['message' => "{$count} catatan dihapus permanen."]);
     }
 
     private function formatDetail(Note $n): array
@@ -117,8 +208,12 @@ class NoteController extends Controller
             'id'           => $n->id,
             'title'        => $n->title,
             'content_html' => $n->content_html ?? '',
+            'is_pinned'    => $n->is_pinned,
+            'word_count'   => $n->word_count,
+            'char_count'   => $n->char_count,
             'folder_id'    => $n->folder_id,
             'folder'       => $n->folder ? ['id' => $n->folder->id, 'name' => $n->folder->name] : null,
+            'deleted_at'   => $n->deleted_at?->toIso8601String(),
             'updated_at'   => $n->updated_at->toIso8601String(),
         ];
     }
