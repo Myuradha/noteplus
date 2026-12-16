@@ -9,12 +9,6 @@
 </head>
 <body class="h-screen overflow-hidden bg-white text-slate-900 antialiased">
 
-<div x-data="workspaceApp()" class="flex h-screen w-screen overflow-hidden">
-    @include('workspace.sidebar')
-    @include('workspace.editor')
-    @include('workspace.note-list')
-    @include('workspace.modals')
-</div>
 <div x-data="workspaceApp()"
      @keydown.window.ctrl.k.prevent="openSearchModal()"
      @keydown.window.meta.k.prevent="openSearchModal()"

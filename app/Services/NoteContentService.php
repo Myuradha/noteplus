@@ -13,30 +13,30 @@ class NoteContentService
 
     public function __construct()
     {
-        $config = (new HtmlSanitizerConfig())
+        $config = (new HtmlSanitizerConfig)
+            ->withMaxInputLength(self::MAX_PAYLOAD_BYTES)
             ->allowSafeElements()
             ->allowRelativeLinks()
             ->allowRelativeMedias()
             ->forceHttpsUrls()
+            ->allowElement('ul', ['data-type'])
+            ->allowElement('li', ['data-type', 'data-checked'])
+            ->allowElement('label')
+            ->allowElement('input', ['type', 'checked'])
+            ->allowElement('div')
+            ->allowElement('span')
+            ->allowElement('u')
+            ->allowElement('s')
             ->allowAttribute('class', ['p', 'h1', 'h2', 'h3', 'ul', 'ol', 'li', 'pre', 'code', 'blockquote']);
 
         $this->sanitizer = new HtmlSanitizer($config);
     }
 
-    /**
-     * Memeriksa apakah ukuran payload HTML mentah melebihi batas 100 KB.
-     */
     public function isPayloadTooLarge(?string $rawHtml): bool
     {
         return strlen((string) $rawHtml) > self::MAX_PAYLOAD_BYTES;
     }
 
-    /**
-     * Membersihkan HTML mentah dan mengembalikan HTML aman, teks polos,
-     * jumlah kata, serta jumlah karakter.
-     *
-     * @return array{content_html: string, content_text: string, word_count: int, char_count: int}
-     */
     public function process(?string $rawHtml): array
     {
         $safeHtml = $this->sanitizer->sanitize((string) $rawHtml);
@@ -53,8 +53,8 @@ class NoteContentService
         return [
             'content_html' => $safeHtml,
             'content_text' => $normalizedText,
-            'word_count'   => $wordCount,
-            'char_count'   => $charCount,
+            'word_count' => $wordCount,
+            'char_count' => $charCount,
         ];
     }
 }
