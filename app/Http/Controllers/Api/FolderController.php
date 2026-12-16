@@ -23,18 +23,51 @@ class FolderController extends Controller
     {
         $user = $request->user();
         $validated = $request->validate([
-            'name' => [
-                'required', 'string', 'max:50',
-                Rule::unique('folders', 'name')->where(fn ($q) => $q->where('user_id', $user->id)),
-            ],
-        ], [
-            'name.unique' => 'Nama folder sudah digunakan.',
+            'name' => ['required', 'string', 'max:50'],
         ]);
 
-        $folder = $user->folders()->create(['name' => trim($validated['name'])]);
+        $cleanName = trim($validated['name']);
+        $exists = $user->folders()
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($cleanName)])
+            ->exists();
+
+        if ($exists) {
+            return response()->json([
+                'message' => 'Nama folder sudah digunakan.',
+                'errors'  => ['name' => ['Nama folder sudah digunakan.']],
+            ], 422);
+        }
+
+        $folder = $user->folders()->create(['name' => $cleanName]);
         $folder->notes_count = 0;
 
         return response()->json(['data' => $folder], 201);
+    }
+
+        public function update(Request $request, int $id)
+    {
+        $user = $request->user();
+        $folder = $user->folders()->where('id', $id)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:50'],
+        ]);
+
+        $cleanName = trim($validated['name']);
+        $exists = $user->folders()
+            ->where('id', '!=', $folder->id)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($cleanName)])
+            ->exists();
+
+        if ($exists) {
+            return response()->json([
+                'message' => 'Nama folder sudah digunakan.',
+                'errors'  => ['name' => ['Nama folder sudah digunakan.']],
+            ], 422);
+        }
+
+        $folder->update(['name' => $cleanName]);
+        return response()->json(['data' => $folder]);
     }
 
     public function destroy(Request $request, int $id)
