@@ -1,4 +1,6 @@
-<aside class="w-64 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col">
+<aside x-show="!focusMode" 
+        :class="sidebarOpen ? 'translate-x-0': '-translate-x-full lg:translate-x-0'"
+        class="fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-slate-50 border-r border-slate-200 flex flex-col transition-transform lg:static">
     <div class="p-4 border-b border-slate-200 flex items-center justify-between gap-2">
         <div class="min-w-0">
             <p class="text-sm font-semibold text-slate-900 truncate">{{ auth()->user()->name }}</p>
@@ -13,6 +15,12 @@
     </div>
 
     <div class="flex-1 overflow-y-auto p-3 space-y-5">
+        <button @click="openSearchModal()"
+                class="w-full flex items-center justify-between rounded-lg border
+                border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-500 hover:bg-slate-100">
+            <span>Cari Catatan</span>
+            <kbd class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px]">Ctrl + K</kbd>
+        </button>
         <nav class="space-y-0.5 text-sm">
             <button @click="switchView('all')"
                     :class="view === 'all' ? 'bg-slate-200/80 font-medium text-slate-900' : 'text-slate-700 hover:bg-slate-100'"
@@ -26,6 +34,12 @@
                 <span>Tanpa Folder</span>
                 <span class="text-xs text-slate-500" x-text="counts.unfiled"></span>
             </button>
+            <button @click="switchView('trash')"
+                                :class="view === 'trash' ? 'bg-slate-200/80 font-medium text-slate-900' : 'text-slate-700 hover:bg-slate-100'"
+                                class="w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left">
+                            <span>Sampah</span>
+                            <span class="text-xs text-slate-500" x-text="counts.trash"></span>
+                        </button>
         </nav>
 
         <div>
@@ -43,7 +57,8 @@
                             <span class="truncate" x-text="f.name"></span>
                             <span class="text-xs text-slate-500 ml-2" x-text="f.notes_count"></span>
                         </button>
-                        <button @click="deleteFolder(f.id)" title="Hapus Folder"
+
+                        <button @click="confirmDeleteFolder(f)" title="Hapus Folder"
                                 class="opacity-0 group-hover:opacity-100 pr-2 text-xs text-slate-400 hover:text-rose-600">
                             &times;
                         </button>
