@@ -25,6 +25,11 @@
                 <span x-text="show ? 'Sembunyi' : 'Lihat'"></span>
             </button>
         </div>
+        <div class="text-right">
+            <a href="{{ route('password.request') }}" class="text-xs text-slate-500 hover:text-slate-900">
+                Lupa kata sandi?
+            </a>
+        </div>
     </div>
 
     <div class="pt-2">
