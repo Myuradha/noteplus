@@ -23,6 +23,7 @@
         "@tiptap/extension-task-list": "^3.35.1",
         "@tiptap/extension-underline": "^3.35.1",
         "@tiptap/starter-kit": "^3.35.1",
-        "alpinejs": "^3.17.6"
+        "alpinejs": "^3.17.6",
+        "sortablejs": "^1.15.7"
     }
 }

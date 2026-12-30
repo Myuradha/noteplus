@@ -22,7 +22,7 @@ export function workspaceApp() {
         activeFolderId: null,
         folders: [],
         notes: [],
-        counts: { all: 0, unfiled: 0, trash: 0 },
+        counts: { all: 0, unfiled: 0, archive: 0, trash: 0 },
 
         activeNote: null,
         title: '',
@@ -63,6 +63,7 @@ export function workspaceApp() {
 
         currentHeading() {
             if (this.view === 'unfiled') return 'Tanpa Folder';
+            if (this.view === 'archive') return 'Arsip';
             if (this.view === 'trash') return 'Sampah';
             if (this.view === 'folder') {
                 const f = this.folders.find((x) => x.id === this.activeFolderId);
@@ -232,6 +233,14 @@ export function workspaceApp() {
         async togglePin(id) {
             const { ok } = await apiFetch(`/api/v1/notes/${id}/pin`, { method: 'PATCH' });
             if (ok) await this.loadNotes();
+        },
+
+        async toggleArchive(id) {
+            const { ok, data } = await apiFetch(`/api/v1/notes/${id}/archive`, { method: 'PATCH' });
+            if (ok) {
+                this.activeNote = data.data;
+                await Promise.all([this.loadNotes(), this.loadFolders()]);
+            }
         },
 
         async restoreNote(id) {

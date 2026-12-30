@@ -18,6 +18,14 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/', fn () => view('workspace'))->name('workspace');
+    Route::get('/', fn() => view('workspace'))->name('workspace');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    Route::get('/settings', fn() => view('settings'))->name('settings');
+    Route::get('/sprints', fn() => view('sprints.index'))->name('sprints.index');
+    Route::get('/sprints/{id}', fn(int $id) => view('sprints.show', ['sprintId' => $id]))->name('sprints.show');
+});
+
+Route::middleware('admin')->group(function () {
+    Route::get('/admin', fn() => view('admin.index'))->name('admin.index');
 });

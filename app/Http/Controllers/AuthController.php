@@ -12,20 +12,26 @@ use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
-    public function showLogin() { return view('auth.login'); }
-    public function showRegister() { return view('auth.register'); }
+    public function showLogin()
+    {
+        return view('auth.login');
+    }
+    public function showRegister()
+    {
+        return view('auth.register');
+    }
 
     public function register(Request $request)
     {
         $validated = $request->validate([
-            'name'     => ['required', 'string', 'max:100'],
-            'email'    => ['required', 'string', 'email', 'max:191', 'unique:users,email'],
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['required', 'string', 'email', 'max:191', 'unique:users,email'],
             'password' => ['required', PasswordRule::min(8)],
         ]);
 
         $user = User::create([
-            'name'     => $validated['name'],
-            'email'    => strtolower($validated['email']),
+            'name' => $validated['name'],
+            'email' => strtolower($validated['email']),
             'password' => Hash::make($validated['password']),
         ]);
 
@@ -38,12 +44,17 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email'    => ['required', 'email'],
+            'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
         if (!Auth::attempt(['email' => strtolower($credentials['email']), 'password' => $credentials['password']], $request->boolean('remember'))) {
             return back()->withErrors(['email' => 'Email atau kata sandi salah.'])->onlyInput('email');
+        }
+
+        if (!Auth::user()->is_active) {
+            Auth::logout();
+            return back()->withErrors(['email' => 'Akun Anda sedang dinonaktifkan oleh admin.']);
         }
 
         $request->session()->regenerate();
@@ -59,7 +70,7 @@ class AuthController extends Controller
         return redirect()->route('login');
     }
 
-        public function showForgotPassword()
+    public function showForgotPassword()
     {
         return view('auth.forgot-password');
     }
@@ -86,8 +97,8 @@ class AuthController extends Controller
     public function resetPassword(Request $request)
     {
         $request->validate([
-            'token'    => ['required'],
-            'email'    => ['required', 'email'],
+            'token' => ['required'],
+            'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', PasswordRule::min(8)],
         ]);
 
@@ -95,7 +106,7 @@ class AuthController extends Controller
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password) {
                 $user->forceFill([
-                    'password'       => Hash::make($password),
+                    'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
             }

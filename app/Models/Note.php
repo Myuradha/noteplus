@@ -20,6 +20,7 @@ class Note extends Model
         'is_pinned',
         'word_count',
         'char_count',
+        'is_archived',
     ];
 
     protected $casts = [
@@ -27,6 +28,7 @@ class Note extends Model
         'word_count' => 'integer',
         'char_count' => 'integer',
         'deleted_at' => 'datetime',
+        'is_archived' => 'boolean',
     ];
 
     public function user()
@@ -58,5 +60,10 @@ class Note extends Model
     public function scopeOrderedForNotes(Builder $query): Builder
     {
         return $query->orderByDesc('is_pinned')->latest('updated_at');
+    }
+
+    public function sprints()
+    {
+        return $this->belongsToMany(Sprint::class, 'note_links')->withTimestamps();
     }
 }
